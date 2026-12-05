@@ -237,8 +237,7 @@ async function push(){if(pushing){queue();return}pushing=true;const ev=EVQ.splic
 async function pull(){syncMsg('Ielādē progresu...',true);
  try{const r=await fetch(SYNC_URL+'?key='+encodeURIComponent(SYNC_KEY));const j=await r.json();
   if(j.state){SKEYS.forEach(k=>{if(j.state[k]!==undefined&&j.state[k]!==null)ST.set(k,j.state[k],true);else{try{localStorage.removeItem('mo_'+k)}catch(e){}}});
-   topic=ST.get('topic','all');renderPledge();renderTopics();pick();renderCard();renderMeter();renderTasks();renderPlan();route();
-if(SYNC_URL)pull();syncMsg('Progress ielādēts no mākoņa',true)}
+   topic=ST.get('topic','all');renderPledge();renderTopics();pick();renderCard();renderMeter();renderTasks();renderPlan();route();syncMsg('Progress ielādēts no mākoņa',true)}
   else{queue()}}
  catch(e){syncMsg('Nav savienojuma: strādā šajā ierīcē',false)}}
 
@@ -400,6 +399,7 @@ $('tasks').addEventListener('input',e=>{const i=e.target.dataset.s;if(i===undefi
 /* ---------- init ---------- */
 lists();
 renderTopics();pick();renderCard();renderMeter();renderTasks();renderPlan();route();
+if(SYNC_URL)pull();
 }
 </script>
 </body>
