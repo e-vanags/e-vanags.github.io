@@ -41,7 +41,10 @@ const known=it=>(st.it[it.id]||[0])[0]>=1;
 function summary(){const topics={};let k=0,n=0;for(const s of Object.values(S))for(const t of s.temas){const a=t.items.filter(known).length;k+=a;n+=t.items.length;if(t.items.some(i=>st.it[i.id]))topics[s.nos+': '+t.nos]=[a,t.items.length]}
  const plan={};PL.dienas.forEach(d=>{plan[d.d]=d.b.map(b=>b.nos)});
  return {known:k,total:n,topics,plan,done:Object.keys(st.done).filter(x=>st.done[x]>0).sort(),pages:st.pages[0],due:dueItems().length}}
-async function get(){const r=await fetch(URL_+'?key='+encodeURIComponent(KEY));const j=await r.json();if(j.error)throw j.error;raw=j.state||{};migrate(raw);merge(raw.app);store()}
+async function get(){const r=await fetch(URL_+'?key='+encodeURIComponent(KEY));const j=await r.json();if(j.error)throw j.error;raw=j.state||{};migrate(raw);const c=raw.app||{},ci=c.it||{},cd=c.done||{};
+ /* ja mākonī trūkst tā, kas ir šajā ierīcē (piemēram, vecā lapa to pārrakstījusi), nosūta vēlreiz */
+ const lost=Object.keys(st.it).some(k=>st.it[k][2]>1&&(!ci[k]||ci[k][2]<st.it[k][2]))||Object.keys(st.done).some(k=>!cd[k]||Math.abs(cd[k])<Math.abs(st.done[k]));
+ merge(raw.app);store();if(lost&&!busy)queue()}
 async function push(){if(busy){queue();return}busy=true;const e=ev.splice(0);
  try{await get();const state=Object.assign({},raw,{app:st,summary:summary(),saved:now()});
   const r=await fetch(URL_,{method:'POST',body:JSON.stringify({key:KEY,state,events:e})});const j=await r.json();if(!j.ok)throw 0;msg('Saglabāts mākonī')}
