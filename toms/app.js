@@ -1,0 +1,158 @@
+(()=>{'use strict';
+const S=window.SATURS,PL=window.PLANS,$=id=>document.getElementById(id),app=$('app');
+const LIVE=location.hostname==='e-vanags.github.io';
+const URL_='https://script.google.com/macros/s/AKfycbxSVhqW6a__LWo8cVhOEePsF1KS3d3Xyi89GxBELzh7eNY_WrHcOmCsmFP6L53wEZpE/exec',KEY='osqguzRevdOsbno_LOGaKGRf';
+const DEV=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'telefons':'dators';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const strip=s=>{const d=document.createElement('div');d.innerHTML=String(s).replace(/<svg[\s\S]*?<\/svg>/g,' [grafiks] ').replace(/</g,' <');return d.textContent.replace(/\s+/g,' ').trim()};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+/* ---------- satura indekss ---------- */
+const ITEM={},TOPIC={};
+for(const [sid,s] of Object.entries(S))for(const t of s.temas){t.sid=sid;TOPIC[t.id]=t;t.items.forEach((it,i)=>{it.id=it.id||t.id+'.'+i;it.tid=t.id;ITEM[it.id]=it})}
+
+/* ---------- stāvoklis ---------- */
+const LS='toms_app',now=()=>Date.now();
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dayNo=(d=new Date())=>Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
+const today=()=>iso(new Date());
+let raw={},st=load();
+function blank(){return {it:{},done:{},pledge:null,pages:[0,0],tests:{}}}
+function load(){try{return Object.assign(blank(),JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){return blank()}}
+function store(){try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}}
+function save(){store();queue()}
+const BIO=dayNo(new Date(2027,0,2)); /* bioloģija atgriežas 2. janvārī */
+/* vecā bioloģijas rīka progress: box = {kartītes numurs: 0|1|2} */
+function migrate(old){if(!old)return;if(old.pledge&&!st.pledge)st.pledge=old.pledge;
+ const bio=S.bio?S.bio.temas.flatMap(t=>t.items).filter(x=>x.vecs!==undefined):[];
+ for(const it of bio){const g=(old.box||{})[it.vecs];if(g!==undefined&&!st.it[it.id])st.it[it.id]=[g===2?1:0,Math.max(dayNo()+2,BIO),1,g]}}
+function merge(o){if(!o)return;for(const [k,v] of Object.entries(o.it||{}))if(!st.it[k]||v[2]>st.it[k][2])st.it[k]=v;
+ for(const [k,v] of Object.entries(o.done||{}))if(!st.done[k]||Math.abs(v)>Math.abs(st.done[k]))st.done[k]=v;
+ for(const [k,v] of Object.entries(o.tests||{}))if(!st.tests[k]||v[1]>st.tests[k][1])st.tests[k]=v;
+ if(o.pages&&o.pages[1]>st.pages[1])st.pages=o.pages;if(o.pledge&&!st.pledge)st.pledge=o.pledge}
+
+/* ---------- sinhronizācija ---------- */
+let ev=[],tm=null,busy=false;
+const msg=t=>{$('sync').textContent=t};
+function log(type,topic,q,v){ev.push({t:now(),type,topic,q:strip(q).slice(0,300),v:String(v).slice(0,1500),dev:DEV})}
+function queue(){if(!LIVE){msg('Priekšskatījums: progress glabājas tikai šeit');return}clearTimeout(tm);tm=setTimeout(push,1200);msg('Saglabā...')}
+const known=it=>(st.it[it.id]||[0])[0]>=1;
+function summary(){const topics={};let k=0,n=0;for(const s of Object.values(S))for(const t of s.temas){const a=t.items.filter(known).length;k+=a;n+=t.items.length;if(t.items.some(i=>st.it[i.id]))topics[s.nos+': '+t.nos]=[a,t.items.length]}
+ const plan={};PL.dienas.forEach(d=>{plan[d.d]=d.b.map(b=>b.nos)});
+ return {known:k,total:n,topics,plan,done:Object.keys(st.done).filter(x=>st.done[x]>0).sort(),pages:st.pages[0],due:dueItems().length}}
+async function get(){const r=await fetch(URL_+'?key='+encodeURIComponent(KEY));const j=await r.json();if(j.error)throw j.error;raw=j.state||{};migrate(raw);merge(raw.app);store()}
+async function push(){if(busy){queue();return}busy=true;const e=ev.splice(0);
+ try{await get();const state=Object.assign({},raw,{app:st,summary:summary(),saved:now()});
+  const r=await fetch(URL_,{method:'POST',body:JSON.stringify({key:KEY,state,events:e})});const j=await r.json();if(!j.ok)throw 0;msg('Saglabāts mākonī')}
+ catch(x){ev=e.concat(ev);msg('Nav savienojuma: saglabāts šajā ierīcē');clearTimeout(tm);tm=setTimeout(push,30000)}
+ finally{busy=false}}
+
+/* ---------- atkārtošana: pēc 2, 7, 21 un 45 dienām ---------- */
+const GAP=[2,7,21,45],GN=['Nezināju','Daļēji','Zināju'];
+function grade(it,g,q){const o=st.it[it.id]||[0,0,0,0],d=dayNo();let [l,due]=o;
+ const again=o[3]===0&&o[2]&&iso(new Date(o[2]))===today();
+ if(g===2){if(l===0||due<=d){l=Math.min(l+1,4);due=again?d+1:d+GAP[l-1]}}else if(g===1){l=Math.min(l,1);due=d+1}else{l=0;due=d+1}
+ st.it[it.id]=[l,due,now(),g];const t=TOPIC[it.tid];log('kartīte',S[t.sid].nos+': '+t.nos,q||it.q||it.s||it.id,GN[g]);save()}
+const dueItems=()=>Object.keys(st.it).filter(id=>ITEM[id]&&st.it[id][1]<=dayNo()).map(id=>ITEM[id]);
+
+/* ---------- sesija ---------- */
+let ses=null;
+function start(topics,opt={}){const d=dayNo();const due=shuffle(dueItems());
+ let q;if(opt.due)q=due.slice(0,30);else{const own=topics.flatMap(id=>TOPIC[id].items);const inT=new Set(own.map(i=>i.id));
+  const fresh=own.filter(i=>!known(i)),old=shuffle(own.filter(i=>known(i)));
+  const base=topics.length>1?weave(topics.map(id=>fresh.filter(i=>i.tid===id))):fresh;
+  q=due.filter(i=>!inT.has(i.id)).slice(0,opt.noDue?0:6).concat(base);if(q.length<8)q=q.concat(old.slice(0,12))}
+ ses={q,n:0,r:[0,0,0],t0:now(),key:opt.key||null,back:opt.back||'#sodien',title:opt.title||topics.map(i=>TOPIC[i].nos).join(', ')};
+ if(location.hash==='#sesija')render();else location.hash='#sesija'}
+function weave(g){const o=[];for(let i=0;g.some(a=>i<a.length);i++)for(const a of g)if(i<a.length)o.push(a[i]);return o}
+function next(it,g){ses.r[g]++;ses.n++;ses.q.shift();if(g===0)ses.q.splice(Math.min(4,ses.q.length),0,it);show()}
+function show(){const it=ses.q[0];if(!it){finish();return}
+ const t=TOPIC[it.tid],min=Math.floor((now()-ses.t0)/6e4);
+ app.innerHTML=`<div class="row" style="justify-content:space-between;margin:0 0 12px"><span class="small mut">${esc(S[t.sid].nos)}: ${esc(t.nos)}. Izpildīti ${ses.n}, rindā ${ses.q.length}. ${min} min.</span><button id="stop">Beigt</button></div><div class="card" id="c"></div>`;
+ $('stop').onclick=finish;KIND[it.t||'k']($('c'),it,g=>next(it,g));window.scrollTo(0,0)}
+function finish(){const s=ses,tot=s.r[0]+s.r[1]+s.r[2],min=Math.max(1,Math.round((now()-s.t0)/6e4));ses=null;
+ if(tot)log('sesija','',s.title,`${min} min, ${tot} uzdevumi`);save();
+ app.innerHTML=`<h2>${tot?'Labi pastrādāts, Tom!':'Sesija beigta'}</h2><div class="box"><p>${tot} uzdevumi ${min} minūtēs.</p><p><span class="good">Zināju: ${s.r[2]}</span><br><span class="half">Daļēji: ${s.r[1]}</span><br><span class="bad">Nezināju: ${s.r[0]}</span></p><p class="mut">Tas, kas neizdevās, parādīsies rīt. Tas, kas izdevās, pēc 2 dienām.</p>
+ ${s.key&&!(st.done[s.key]>0)?'<button class="pri" id="mark">Bloks ir pabeigts</button> ':''}<button id="bk">Atpakaļ</button></div>`;
+ const m=$('mark');if(m)m.onclick=()=>{mark(s.key,true);location.hash=s.back};$('bk').onclick=()=>{location.hash=s.back}}
+function mark(key,on){st.done[key]=on?now():-now();const [d,i]=key.split('#');const b=(PL.dienas.find(x=>x.d===d)||{b:[]}).b[+i];log('treniņš','',(b?b.nos:key),on?'izdarīts':'atcelts');save()}
+
+/* ---------- uzdevumu veidi ---------- */
+const cont=(el,g,done,txt)=>{const r=document.createElement('div');r.className='row';r.innerHTML='<button class="pri">Turpināt</button>';el.append(r);const b=r.firstChild;b.onclick=()=>done(g);b.focus({preventScroll:true})};
+const KIND={
+ k(el,it,done){el.innerHTML=`<div class="q">${it.q}</div><p class="mut">Pasaki atbildi skaļi vai uzraksti. Tikai tad skaties.</p><button class="pri" id="sh">Rādīt atbildi</button>`;
+  $('sh').onclick=()=>{el.innerHTML=`<div class="q">${it.q}</div><div class="ans">${it.a}</div><div class="row"><button data-g="0">Nezināju</button><button data-g="1">Daļēji</button><button data-g="2">Zināju</button></div>`;
+   el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{grade(it,+b.dataset.g);done(+b.dataset.g)})}},
+ mc(el,it,done){const o=it.o.map((x,i)=>[x,i]);const l=it.fix?o:shuffle(o);
+  el.innerHTML=`<div class="q">${it.q}</div><div class="opts">${l.map(([x,i])=>`<button data-i="${i}">${x}</button>`).join('')}</div>`;
+  el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const ok=+b.dataset.i===it.p,g=ok?2:0;el.querySelectorAll('[data-i]').forEach(x=>{x.disabled=true;x.style.opacity=1;if(+x.dataset.i===it.p)x.classList.add('ok');else if(x===b)x.classList.add('no')});
+   grade(it,g);el.insertAdjacentHTML('beforeend',`<div class="ans"><span class="${ok?'good':'bad'}">${ok?'Pareizi.':'Nav pareizi.'}</span> ${it.w||''}</div>`);cont(el,g,done)})},
+ kom(el,it,done){const tok=it.s.split(' ').map(w=>w.endsWith('{,}')?[w.slice(0,-3),1]:[w,0]);const set=new Set();
+  el.innerHTML=`<p class="mut">Pieskaries vietai starp vārdiem, kur vajag komatu. Ja komatu nevajag, uzreiz pārbaudi.</p><div class="kom">${tok.map(([w],i)=>esc(w)+(i<tok.length-1?`<button data-i="${i}" aria-label="Vieta pēc vārda ${esc(w)}"> </button>`:'')).join('')}</div><div class="row"><button class="pri" id="ck">Pārbaudīt</button></div>`;
+  const bs=[...el.querySelectorAll('[data-i]')];bs.forEach(b=>b.onclick=()=>{const i=+b.dataset.i;set.has(i)?set.delete(i):set.add(i);b.textContent=set.has(i)?',':' ';b.classList.toggle('set',set.has(i))});
+  $('ck').onclick=()=>{let e=0;bs.forEach(b=>{const i=+b.dataset.i,need=tok[i][1],has=set.has(i);b.disabled=true;b.style.opacity=1;b.classList.remove('set');if(need&&has)b.classList.add('right');else if(need){e++;b.textContent=',';b.classList.add('miss')}else if(has){e++;b.classList.add('wrong')}});
+   const g=e===0?2:e===1?1:0;$('ck').parentNode.remove();grade(it,g,it.s.replace(/\{,\}/g,','));
+   el.insertAdjacentHTML('beforeend',`<div class="ans"><span class="${['bad','half','good'][g]}">${e===0?'Viss pareizi.':e===1?'Viena kļūda.':e+' kļūdas.'}</span> ${e?'Dzeltens: komats trūka. Sarkans: komats lieks.':''}<p>${it.w}</p></div>`);cont(el,g,done)}},
+ raksti(el,it,done){el.innerHTML=`<div class="q">${it.q}</div><textarea id="tx" aria-label="Tava atbilde" placeholder="Raksti pilnos teikumos"></textarea><div class="row"><button class="pri" id="ck">Salīdzināt ar paraugu</button><span class="bad" id="er"></span></div>`;
+  $('ck').onclick=()=>{const v=$('tx').value.trim();if(v.length<(it.min||20)){$('er').textContent='Vispirms uzraksti savu atbildi.';return}
+   log('skaidrojums',TOPIC[it.tid].nos,it.q,v);
+   el.innerHTML=`<div class="q">${it.q}</div><p><b>Tava atbilde:</b><br>${esc(v).replace(/\n/g,'<br>')}</p><div class="ans"><b>Paraugs:</b><p>${it.m}</p></div><p><b>Atzīmē tikai to, kas tavā atbildē tiešām ir:</b></p>${it.c.map(x=>`<label class="chk"><input type="checkbox"><span>${x}</span></label>`).join('')}<div class="row"><button class="pri" id="ok">Gatavs</button></div>`;
+   $('ok').onclick=()=>{const n=el.querySelectorAll('input:checked').length,g=n===it.c.length?2:n*2>=it.c.length?1:0;grade(it,g);done(g)}}},
+ num(el,it,done){const v=it.gen(pick);let i=0,miss=0,shown=0;
+  el.innerHTML=`<div class="q">${v.q}<span class="giv">${v.dati||''}</span></div><p class="mut small">Rēķini uz lapas vai ar kalkulatoru. Katru soli pārbaudi uzreiz.</p><div id="sp"></div>`;
+  const sp=$('sp');const parse=s=>{s=s.replace(/\s/g,'').replace(',','.');return /^-?\d+(\.\d+)?$/.test(s)?+s:NaN};
+  const step=()=>{const s=v.s[i];if(!s){const g=shown*2>=v.s.length&&shown?0:(miss||shown)?1:2;grade(it,g,v.q);sp.insertAdjacentHTML('beforeend',`<div class="ans"><span class="${['bad','half','good'][g]}">${['Šis vēl jātrenē.','Gandrīz. Vienu vai vairākus soļus vajag nostiprināt.','Visi soļi pareizi ar pirmo reizi.'][g]}</span><p>${v.b||''}</p></div>`);cont(el,g,done);return}
+   const d=document.createElement('div');d.className='step';let tries=0;sp.append(d);
+   const good=(sh)=>{d.className='step '+(sh?'sh':'ok');d.innerHTML=`<p>${i+1}. ${s.j}</p><p><b>${s.o?s.o[s.p]:fmt(s.a)+' '+s.u}</b>${s.k?`<br><span class="mut">${s.k}</span>`:''}</p>`;i++;step()};
+   if(s.o){d.innerHTML=`<p>${i+1}. ${s.j}</p><div class="opts">${shuffle(s.o.map((x,k)=>[x,k])).map(([x,k])=>`<button data-k="${k}">${x}</button>`).join('')}</div><p class="bad er" role="status"></p>`;
+    d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(+b.dataset.k===s.p)good();else{tries++;miss++;b.disabled=true;b.classList.add('no');d.querySelector('.er').textContent=s.h||'Nē, pamēģini vēlreiz.'}})}
+   else{d.innerHTML=`<p>${i+1}. ${s.j}</p><form class="row"><input type="text" inputmode="decimal" autocomplete="off" aria-label="Atbilde"><span>${s.u}</span><button>Pārbaudīt</button></form><p class="bad er" role="status"></p>`;
+    const inp=d.querySelector('input');if(i)inp.focus({preventScroll:true});d.querySelector('form').onsubmit=e=>{e.preventDefault();const x=parse(inp.value),er=d.querySelector('.er');if(isNaN(x)){er.textContent='Ieraksti skaitli.';return}
+     if(Math.abs(x-s.a)<=Math.max(Math.abs(s.a)*.02,1e-9)){good();return}tries++;miss++;
+     const r=x/s.a;const pw=r>0&&Math.abs(Math.log10(r)-Math.round(Math.log10(r)))<.009&&Math.round(Math.log10(r))!==0;
+     er.innerHTML=(pw?'Cipari pareizi, bet mērvienība nav. Pārbaudi, vai atbilde ir '+s.u+'. ':'')+(s.h||'Pārbaudi aprēķinu.')+(tries>1?' <button type="button" class="rv">Parādīt šo soli</button>':'');
+     const rv=d.querySelector('.rv');if(rv)rv.onclick=()=>{shown++;good(true)}}}};
+  step()}
+};
+function fmt(x){const r=Math.abs(x)>=1000?Math.round(x):+x.toPrecision(4);let [a,b]=String(r).split('.');a=a.replace(/\B(?=(\d{3})+$)/g,'\u00a0');return b?a+','+b:a}
+window.fmt=fmt;
+
+/* ---------- skati ---------- */
+const DN=['Svētdiena','Pirmdiena','Otrdiena','Trešdiena','Ceturtdiena','Piektdiena','Sestdiena'],MN=['janvāris','februāris','marts','aprīlis','maijs','jūnijs','jūlijs','augusts','septembris','oktobris','novembris','decembris'];
+const dl=s=>{const [y,m,d]=s.split('-').map(Number);return `${DN[new Date(y,m-1,d).getDay()]}, ${d}. ${MN[m-1]}`};
+function blocks(d){const day=PL.dienas.find(x=>x.d===d);if(!day)return '';
+ if(!day.b.length)return `<div class="box"><h3>Brīva diena</h3><p>${day.t||'Atpūta arī ir daļa no plāna.'}</p></div>`;
+ return day.b.map((b,i)=>{const k=d+'#'+i,ok=st.done[k]>0;return `<div class="box ${ok?'done':''}"><h3>${b.nos}<span>${b.min} min</span></h3><ol>${b.k.map(x=>`<li>${x}</li>`).join('')}</ol>${b.t?`<p class="small">Skaidrojumi: ${b.t.map(t=>`<a href="#tema/${t}" style="color:inherit">${TOPIC[t].nos}</a>`).join(', ')}</p>`:''}<div class="row">${b.t?`<button class="${ok?'':'pri'}" data-st="${k}">Sākt</button>`:''}<label class="chk" style="margin:0"><input type="checkbox" data-dn="${k}" ${ok?'checked':''}> Izdarīts</label></div></div>`}).join('')}
+function bindBlocks(back){app.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const [d,i]=b.dataset.st.split('#');const x=PL.dienas.find(z=>z.d===d).b[+i];start(x.t,{key:b.dataset.st,title:x.nos,back})});
+ app.querySelectorAll('[data-dn]').forEach(c=>c.onchange=()=>{mark(c.dataset.dn,c.checked);render()})}
+const pledgeHtml=()=>`<div class="pledge"><h3>Tom, šis ir tavs treniņš</h3><p>Šeit neviens neliek atzīmes. Grūtā sekunde, kad mēģini atcerēties pats, ir brīdis, kad atmiņa nostiprinās.</p><ul><li>Vispirms atceros pats, tikai tad skatos atbildi.</li><li>Vērtēju sevi godīgi: "Zināju" spiežu tikai tad, ja tiešām zināju.</li><li>Pirms atbildes izlasu jautājumu vēlreiz: ko tieši prasa?</li></ul><label><input type="checkbox" id="pl"> <span>Es apņemos ievērot šos noteikumus, jo daru to sev.</span></label></div>`;
+const VIEW={
+ sodien(){const t=today(),day=PL.dienas.find(x=>x.d===t),du=dueItems().length,first=PL.dienas[0].d,last=PL.dienas[PL.dienas.length-1].d;
+  let h=st.pledge?'':pledgeHtml();h+=`<h2>${dl(t)}</h2>`;
+  if(du)h+=`<div class="box"><h3>Atkārtošana<span>${Math.min(30,du)} uzdevumi</span></h3><p>Tas, kam šodien pienācis laiks, no visiem priekšmetiem kopā.</p><button id="due" class="${day&&day.b.length?'':'pri'}">Atkārtot</button></div>`;
+  if(day)h+=blocks(t);else if(t<first)h+=`<div class="box"><p>Brīvdienu plāns sākas 19. decembrī. Ja gribi, vari jau tagad izmēģināt jebkuru tēmu.</p><a class="btn" href="#prieksmeti">Izvēlēties tēmu</a></div>`;
+  else h+=`<div class="box"><p>Šai dienai plāna vēl nav. Izvēlies tēmu, kas progresā ir vājāka.</p><a class="btn" href="#progress">Skatīt progresu</a></div>`;
+  if(t>=first&&t<=last)h+=`<div class="box"><h3>Grāmata<span>${st.pages[0]} no 240 lpp.</span></h3><div class="bar"><b style="width:${Math.min(100,st.pages[0]/2.4)}%"></b></div><p class="mut">Ar 15 lappusēm dienā 240 lappuses ir izlasītas 16 dienās.</p><form class="row" id="pg"><label>Esmu līdz lappusei <input type="number" min="0" max="600" id="pn" value="${st.pages[0]||''}"></label><button>Saglabāt</button></form></div>`;
+  app.innerHTML=h;bindBlocks('#sodien');const p=$('pl');if(p)p.onchange=()=>{const d=new Date();st.pledge=`${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}.`;log('apņemšanās','','Apņemšanās','atzīmēta');save();render()};
+  const d=$('due');if(d)d.onclick=()=>start([],{due:1,title:'Atkārtošana'});const g=$('pg');if(g)g.onsubmit=e=>{e.preventDefault();st.pages=[Math.max(0,+$('pn').value||0),now()];log('lasīšana','','Grāmata, lappuse',st.pages[0]);save();render()}},
+ prieksmeti(){app.innerHTML=Object.entries(S).map(([sid,s])=>`<h2>${s.nos}</h2>${s.temas.map(t=>{const k=t.items.filter(known).length;return `<div class="box"><h3>${t.nos}<span>${k} no ${t.items.length}</span></h3><div class="bar"><b style="width:${k/t.items.length*100}%"></b></div><p>${t.par}</p><div class="row"><a class="btn" href="#tema/${t.id}">Skaidrojums</a><button data-go="${t.id}">Trenēt</button></div></div>`}).join('')}${(s.darbi||[]).map(d=>`<div class="box"><h3>${d.nos}<span>${d.p} punkti</span></h3><p>${d.par}</p><a class="btn" href="#darbs/${d.id}">Atvērt</a></div>`).join('')}`).join('<div style="height:20px"></div>')+`<div style="height:20px"></div><p class="mut">Matemātika un ķīmija šeit pievienosies janvārī. Līdz tam uzdevumi ir mācību grāmatā, bet plāns rāda, ko darīt.</p>`;
+  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>start([b.dataset.go],{noDue:1,back:'#prieksmeti'}))},
+ tema(id){const t=TOPIC[id];if(!t){location.hash='#prieksmeti';return}app.innerHTML=`<p><a class="btn" href="#prieksmeti">Visas tēmas</a></p><div class="th"><h2>${t.nos}</h2>${t.teorija}</div><div class="row"><button class="pri" id="go">Trenēt šo tēmu</button></div>`;
+  $('go').onclick=()=>start([id],{noDue:1,back:'#tema/'+id});if(t.pec)t.pec(app)},
+ darbs(id){let d;for(const s of Object.values(S))d=d||(s.darbi||[]).find(x=>x.id===id);if(!d){location.hash='#prieksmeti';return}
+  const sc=(st.tests[id]||[{}])[0];const sum=()=>Object.values(sc).reduce((a,b)=>a+b,0);
+  app.innerHTML=`<p><a class="btn" href="#prieksmeti">Visas tēmas</a></p><h2>${d.nos}: ${d.p} punkti, ${d.min} minūtes</h2><p>Raksti uz papīra bez materiāliem. Tikai pēc tam atver paraugatbildi un ieliec sev punktus.</p>${d.u.map((u,i)=>`<div class="box"><h3>${i+1}. ${u.n}<span>${u.p} p.</span></h3>${u.q}<details data-m="${i}"><summary>Paraugatbilde</summary>${u.a}</details><label>Mani punkti <input type="number" min="0" max="${u.p}" step="0.5" data-s="${i}" value="${sc[i]??''}"></label></div>`).join('')}<h3 id="tot"></h3>`;
+  const tot=()=>{$('tot').textContent=Object.keys(sc).length?`Kopā ${fmt(sum())} no ${d.p} (${Math.round(sum()/d.p*100)} %)`:''};tot();
+  app.querySelectorAll('[data-s]').forEach(x=>x.onchange=()=>{const i=+x.dataset.s;if(x.value==='')delete sc[i];else{sc[i]=Math.min(d.u[i].p,Math.max(0,+x.value||0));x.value=sc[i]}st.tests[id]=[sc,now()];log('prakses darbs',d.nos,d.u[i].n,(sc[i]??'')+' / '+d.u[i].p);save();tot()})},
+ plans(){const t=today();app.innerHTML=`<h2>Ziemassvētku brīvdienas</h2><p>Divi bloki dienā, katrs citā priekšmetā. Ja gribas vairāk, izvēlies vēl kādu tēmu cilnē "Priekšmeti". Ja kāda diena izkrīt, nekas netrūkst: turpini ar nākamo.</p>${PL.dienas.map(d=>{const n=d.b.filter((b,i)=>st.done[d.d+'#'+i]>0).length;return `<details ${d.d===t?'open':''}><summary>${dl(d.d)}: ${d.b.length?d.b.map(b=>b.nos).join('; '):'brīvs'}${d.b.length&&n===d.b.length?' <span class="good">(izdarīts)</span>':''}</summary>${blocks(d.d)}</details>`}).join('')}<h2 style="margin-top:34px">Pēc brīvdienām</h2><div class="scroll th"><table><tbody>${PL.talak.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('')}</tbody></table></div><details><summary>Kāpēc tieši tā</summary><p>Pārlasot rodas sajūta "es to zinu", bet darbā teksta priekšā nav. Tāpēc šeit vispirms jāatceras pašam (Roediger & Karpicke, 2006). Īsi treniņi dažādās dienās dod vairāk nekā viens garš (Cepeda et al., 2006), un jaukti uzdevumi palīdz izvēlēties pareizo paņēmienu (Rohrer et al., 2020).</p><div class="refs"><p>Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T., & Rohrer, D. (2006). Distributed practice in verbal recall tasks: A review and quantitative synthesis. <i>Psychological Bulletin, 132</i>(3), 354–380.</p><p>Roediger, H. L., & Karpicke, J. D. (2006). Test-enhanced learning: Taking memory tests improves long-term retention. <i>Psychological Science, 17</i>(3), 249–255.</p><p>Rohrer, D., Dedrick, R. F., Hartwig, M. K., & Cheung, C.-N. (2020). A randomized controlled trial of interleaved mathematics practice. <i>Journal of Educational Psychology, 112</i>(1), 40–52.</p></div></details>`;bindBlocks('#plans')},
+ progress(){app.innerHTML=`<h2>Ko jau zini</h2><p>Uzdevums skaitās zināms, kad esi to izpildījis bez palīdzības. Ja atkārtojot aizmirsti, tas atgriežas treniņā.</p>${Object.entries(S).map(([sid,s])=>`<div class="box"><h3>${s.nos}</h3>${s.temas.map(t=>{const k=t.items.filter(known).length,n=t.items.length,tr=t.items.filter(i=>st.it[i.id]).length;return `<div style="margin:12px 0"><div class="row" style="margin:0;justify-content:space-between"><a href="#tema/${t.id}" style="color:inherit">${t.nos}</a><span class="${!tr?'mut':k/n>=.8?'good':k/n>=.5?'half':'bad'}">${!tr?'Vēl nav sākts':(k/n>=.8?'Stiprs':k/n>=.5?'Nestabils':'Jātrenē')+', '+k+' no '+n}</span></div><div class="bar"><b style="width:${k/n*100}%"></b></div></div>`}).join('')}</div>`).join('')}`},
+ sesija(){if(!ses){location.hash='#sodien';return}show()}
+};
+function render(){let [v,a]=(location.hash.slice(1)||'sodien').split('/');if(!VIEW[v])v='sodien';if(!st.pledge&&v!=='sodien'){location.hash='#sodien';return}
+ if(v!=='sesija')ses=null;document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on',x.getAttribute('href')==='#'+({tema:'prieksmeti',darbs:'prieksmeti',sesija:'sodien'}[v]||v)));VIEW[v](a);window.scrollTo(0,0)}
+addEventListener('hashchange',render);render();
+if(LIVE){msg('Ielādē progresu...');get().then(()=>{msg('Progress ielādēts');if(!ses)render()}).catch(()=>msg('Nav savienojuma: strādā šajā ierīcē'));
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!ses)get().then(()=>{if(!ses&&!app.querySelector('textarea,form:focus-within'))render()}).catch(()=>{})})}
+else msg('Priekšskatījums: progress glabājas tikai šeit');
+})();
