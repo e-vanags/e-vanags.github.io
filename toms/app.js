@@ -104,21 +104,21 @@ const KIND={
    $('ok').onclick=()=>{const n=el.querySelectorAll('input:checked').length,g=n===it.c.length?2:n*2>=it.c.length?1:0;grade(it,g);done(g)}}},
  num(el,it,done){const v=it.gen(pick);let i=0,miss=0,shown=0;
   el.innerHTML=`<div class="q">${v.q}<span class="giv">${v.dati||''}</span></div><p class="mut small">Rēķini uz lapas vai ar kalkulatoru. Katru soli pārbaudi uzreiz.</p><div id="sp"></div>`;
-  const sp=$('sp');const parse=s=>{s=s.replace(/\s/g,'').replace(',','.');return /^-?\d+(\.\d+)?$/.test(s)?+s:NaN};
+  const sp=$('sp');const parse=s=>{s=s.replace(/\s/g,'').replace(',','.').replace(/[−–]/,'-');return /^-?\d+(\.\d+)?$/.test(s)?+s:NaN};
   const step=()=>{const s=v.s[i];if(!s){const g=shown*2>=v.s.length&&shown?0:(miss||shown)?1:2;grade(it,g,v.q);sp.insertAdjacentHTML('beforeend',`<div class="ans"><span class="${['bad','half','good'][g]}">${['Šis vēl jātrenē.','Gandrīz. Vienu vai vairākus soļus vajag nostiprināt.','Visi soļi pareizi ar pirmo reizi.'][g]}</span><p>${v.b||''}</p></div>`);cont(el,g,done);return}
    const d=document.createElement('div');d.className='step';let tries=0;sp.append(d);
    const good=(sh)=>{d.className='step '+(sh?'sh':'ok');d.innerHTML=`<p>${i+1}. ${s.j}</p><p><b>${s.o?s.o[s.p]:fmt(s.a)+' '+s.u}</b>${s.k?`<br><span class="mut">${s.k}</span>`:''}</p>`;i++;step()};
    if(s.o){d.innerHTML=`<p>${i+1}. ${s.j}</p><div class="opts">${shuffle(s.o.map((x,k)=>[x,k])).map(([x,k])=>`<button data-k="${k}">${x}</button>`).join('')}</div><p class="bad er" role="status"></p>`;
     d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(+b.dataset.k===s.p)good();else{tries++;miss++;b.disabled=true;b.classList.add('no');d.querySelector('.er').textContent=s.h||'Nē, pamēģini vēlreiz.'}})}
-   else{d.innerHTML=`<p>${i+1}. ${s.j}</p><form class="row"><input type="text" inputmode="decimal" autocomplete="off" aria-label="Atbilde"><span>${s.u}</span><button>Pārbaudīt</button></form><p class="bad er" role="status"></p>`;
-    const inp=d.querySelector('input');if(i)inp.focus({preventScroll:true});d.querySelector('form').onsubmit=e=>{e.preventDefault();const x=parse(inp.value),er=d.querySelector('.er');if(isNaN(x)){er.textContent='Ieraksti skaitli.';return}
-     if(Math.abs(x-s.a)<=Math.max(Math.abs(s.a)*.02,1e-9)){good();return}tries++;miss++;
+   else{d.innerHTML=`<p>${i+1}. ${s.j}</p><form class="row"><input type="text" inputmode="decimal" autocomplete="off" aria-label="Atbilde"><span>${s.u}</span>${s.u==='°C'||s.z?'<button type="button" class="pm" aria-label="Mainīt zīmi">+/−</button>':''}<button>Pārbaudīt</button></form><p class="bad er" role="status"></p>`;
+    const inp=d.querySelector('input');if(i)inp.focus({preventScroll:true});const pm=d.querySelector('.pm');if(pm)pm.onclick=()=>{inp.value=/^[-−]/.test(inp.value)?inp.value.slice(1):'−'+inp.value;inp.focus()};d.querySelector('form').onsubmit=e=>{e.preventDefault();const x=parse(inp.value),er=d.querySelector('.er');if(isNaN(x)){er.textContent='Ieraksti skaitli.';return}
+     const tol=Math.max(Math.abs(s.a)*.02,1e-9);if(Math.abs(x-s.a)<=tol||(s.z&&Math.abs(Math.abs(x)-Math.abs(s.a))<=tol)){good();return}tries++;miss++;const sg=Math.abs(x+s.a)<=tol;
      const r=x/s.a;const pw=r>0&&Math.abs(Math.log10(r)-Math.round(Math.log10(r)))<.009&&Math.round(Math.log10(r))!==0;
-     er.innerHTML=(pw?'Cipari pareizi, bet mērvienība nav. Pārbaudi, vai atbilde ir '+s.u+'. ':'')+(s.h||'Pārbaudi aprēķinu.')+(tries>1?' <button type="button" class="rv">Parādīt šo soli</button>':'');
+     er.innerHTML=(sg?'Skaitlis pareizs, bet zīme nav. ':pw?'Cipari pareizi, bet mērvienība nav. Pārbaudi, vai atbilde ir '+s.u+'. ':'')+(s.h||'Pārbaudi aprēķinu.')+(tries>1?' <button type="button" class="rv">Parādīt šo soli</button>':'');
      const rv=d.querySelector('.rv');if(rv)rv.onclick=()=>{shown++;good(true)}}}};
   step()}
 };
-function fmt(x){const r=Math.abs(x)>=1000?Math.round(x):+x.toPrecision(4);let [a,b]=String(r).split('.');a=a.replace(/\B(?=(\d{3})+$)/g,'\u00a0');return b?a+','+b:a}
+function fmt(x){const r=Math.abs(x)>=1000?Math.round(x):+x.toPrecision(4);let [a,b]=String(r).split('.');a=a.replace(/\B(?=(\d{3})+$)/g,'\u00a0');return (b?a+','+b:a).replace('-','−')}
 window.fmt=fmt;
 
 /* ---------- skati ---------- */
