@@ -39,3 +39,6 @@ svg.gr{width:100%;max-width:520px;height:auto;display:block;margin:6px 0 12px}sv
 .refs p{padding-left:2em;text-indent:-2em;margin:.4em 0;font-size:15px}
 .parts{list-style:none;padding:0}.parts button{width:100%;text-align:left;margin:3px 0;display:block}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.cell{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--line)}.cell:last-child{border-bottom:0}.cell>span{flex:1 1 190px}
+.dots{flex:none}.dots circle{fill:none;stroke:var(--ink);stroke-width:1.5}.dots circle.f{fill:var(--ok)}.box.map{border-color:var(--ok);border-width:3px}
