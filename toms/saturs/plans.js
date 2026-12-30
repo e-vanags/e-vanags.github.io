@@ -7,7 +7,7 @@ window.PLANS={dienas:[
  a('Fizika: kura formula vajadzīga',50,['fiz.formula','fiz.silt'],['Izlasi skaidrojumu "Kura formula vajadzīga".','Spied "Sākt". Pirms rēķini, pajautā: mainās temperatūra vai stāvoklis?'])]},
 {d:'2026-12-20',b:[
  g('Matemātika: sin, cos, tg',50,['Grāmatā izrisini 4 teksta uzdevumus par sin, cos un tg.','Katram vispirms uzzīmē taisnleņķa trijstūri un paraksti, kas dots.','Pēc atbildes izlasi jautājumu vēlreiz: ko tieši prasīja?']),
- a('Latviešu valoda: komati saliktā teikumā',50,['lat.kom'],['Izlasi skaidrojumu.','Spied "Sākt". Pirms "un" vienmēr pajautā: vai tālāk ir cits darītājs?'])]},
+ a('Latviešu valoda: komati saliktā teikumā',50,['lat.kom'],['Izlasi skaidrojumu.','Spied "Sākt". Pirms "un" pārbaudi, ko tas savieno: divas daļas ar saviem gramatiskajiem centriem vai tikai vienlīdzīgus locekļus.'])]},
 {d:'2026-12-21',b:[
  a('Fizika: vārīšanās un kondensācija',50,['fiz.vir'],['Izlasi skaidrojumu. Šī ir vājākā vieta no pārbaudes darba.','Spied "Sākt". Katram uzdevumam vispirms uzraksti ceļu ar bultiņām.']),
  g('Matemātika: pierādījumi',50,['Izvēlies 2 pierādījumus par trijstūriem.','Pirms raksti, atbildi: kas jāpierāda, kura pazīme der, kuri fakti tai vajadzīgi?','Vienādiem trijstūriem vajag arī malu. Vienādi leņķi pierāda tikai līdzību.'])]},
