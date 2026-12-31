@@ -34,7 +34,9 @@ window.PLANS={dienas:[
 {d:'2026-12-30',b:[
  g('Latviešu valoda: eseja par komiksiem',50,['Uzraksti 250 vārdus par komiksu kolekcionēšanu: ievads, 2 argumenti ar faktiem, nobeigums.','Pēc tam pārlasi trīs reizes: domas, komati, atkārtojumi.','Iedod tētim, lai var novērtēt pēc eksāmena kritērijiem.']),
  a('Fizika: aprēķini jaukti',50,['fiz.vir','fiz.eta','fiz.kus'],['Spied "Sākt". Uzdevumi ir sajaukti, tāpēc formula jāizvēlas pašam.'])]},
-{d:'2026-12-31',b:[],t:'Laimīgu Jauno gadu, Tom!'},
+{d:'2026-12-31',b:[
+ a('Gada noslēgums: vājās vietas',40,['lat.runa','lat.pars','fiz.vir','fiz.graf'],['Šīs četras tēmas kartē pagaidām ir tikai ar vienu aplīti.','Spied "Sākt". Uzdevumi ir sajaukti, tāpēc katram vispirms pajautā sev: par ko šis ir?']),
+ g('Grāmata līdz galam',30,['Atlikušas apmēram 35 lappuses. Ieslēdz pulksteni "Sāku darbu ar grāmatu".','Kad pabeidz, ieraksti 240 un pastāsti tētim, kā grāmata beidzās.'])],t:'Laimīgu Jauno gadu, Tom!'},
 {d:'2027-01-01',b:[
  g('Ķīmija: aprēķini',50,['5 aprēķinu uzdevumi no grāmatas un uzdevumu krājuma.']),
  g('Fizika: prakses darbs',50,['Cilnē "Priekšmeti" atver fizikas prakses darbu. Izpildi to uz papīra 35 minūtēs.','Salīdzini ar paraugatbildēm un ieliec sev punktus.'])]},
